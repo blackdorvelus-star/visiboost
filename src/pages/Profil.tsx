@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CATEGORIES, EMPTY_PROFILE } from '../lib/types'
 import type { BusinessProfile } from '../lib/types'
 import { loadProfile, saveProfile } from '../lib/storage'
+import { normalizeUrl, scanWebsite } from '../lib/scanner'
 
 const inputClass =
   'w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100 placeholder-slate-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'
@@ -207,15 +208,67 @@ const STEPS = [
   { title: 'Réseaux sociaux', component: StepReseaux },
 ]
 
+type ScanState =
+  | { phase: 'idle' }
+  | { phase: 'scanning' }
+  | { phase: 'done'; found: string[] }
+  | { phase: 'error'; message: string }
+
 export default function Profil() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [profile, setProfile] = useState<BusinessProfile>(
     () => loadProfile() ?? EMPTY_PROFILE,
   )
   const [step, setStep] = useState(0)
+  const [scanUrl, setScanUrl] = useState(searchParams.get('url') ?? '')
+  const [scan, setScan] = useState<ScanState>({ phase: 'idle' })
 
   const set = (patch: Partial<BusinessProfile>) =>
     setProfile((p) => ({ ...p, ...patch }))
+
+  const runScan = async (input: string) => {
+    if (!input.trim()) return
+    setScan({ phase: 'scanning' })
+    try {
+      const result = await scanWebsite(input)
+      // Fusion : le scan remplit sans écraser ce que l'utilisateur a déjà saisi.
+      setProfile((p) => ({
+        ...p,
+        ...Object.fromEntries(
+          Object.entries(result.profile).filter(
+            ([key, value]) =>
+              key !== 'socials' &&
+              value &&
+              !p[key as keyof BusinessProfile],
+          ),
+        ),
+        socials: {
+          ...result.profile.socials,
+          ...Object.fromEntries(
+            Object.entries(p.socials).filter(([, v]) => v),
+          ),
+        } as BusinessProfile['socials'],
+      }))
+      setScan({ phase: 'done', found: result.found })
+    } catch (e) {
+      setScan({
+        phase: 'error',
+        message: e instanceof Error ? e.message : 'Erreur inconnue',
+      })
+    }
+  }
+
+  // Scan auto quand on arrive avec ?url=… (depuis la page d'accueil).
+  const autoScanned = useRef(false)
+  useEffect(() => {
+    const fromHome = searchParams.get('url')
+    if (fromHome && !autoScanned.current) {
+      autoScanned.current = true
+      void runScan(fromHome)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const canContinue =
     step > 0 ||
@@ -241,6 +294,57 @@ export default function Profil() {
       <p className="mt-2 text-slate-400">
         La seule saisie que vous ferez. Tout le reste est généré à partir d'ici.
       </p>
+
+      {/* Remplissage magique par URL */}
+      <div className="mt-6 rounded-2xl border border-boost-500/30 bg-boost-500/5 p-5">
+        <h2 className="font-semibold text-white">
+          🪄 Remplissage magique
+        </h2>
+        <p className="mt-1 text-sm text-slate-400">
+          Vous avez déjà un site web ? Entrez son adresse — on lit votre site
+          et on remplit le profil pour vous.
+        </p>
+        <form
+          className="mt-3 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void runScan(scanUrl)
+          }}
+        >
+          <input
+            className={inputClass}
+            value={scanUrl}
+            onChange={(e) => setScanUrl(e.target.value)}
+            placeholder="www.monentreprise.com"
+            type="text"
+            inputMode="url"
+          />
+          <button
+            type="submit"
+            disabled={scan.phase === 'scanning' || !scanUrl.trim()}
+            className="shrink-0 rounded-lg bg-boost-500 px-5 py-2 font-semibold text-slate-950 hover:bg-boost-400 disabled:opacity-40"
+          >
+            {scan.phase === 'scanning' ? 'Analyse…' : 'Analyser'}
+          </button>
+        </form>
+        {scan.phase === 'scanning' && (
+          <p className="mt-3 animate-pulse text-sm text-boost-400">
+            📡 Lecture de {normalizeUrl(scanUrl)}…
+          </p>
+        )}
+        {scan.phase === 'done' && (
+          <p className="mt-3 text-sm text-emerald-400">
+            ✓ Détecté : {scan.found.join(', ')}. Vérifiez les champs
+            ci-dessous, ajustez au besoin, puis générez votre kit.
+          </p>
+        )}
+        {scan.phase === 'error' && (
+          <p className="mt-3 text-sm text-amber-400">
+            ⚠ {scan.message}. Pas grave — remplissez les champs à la main
+            ci-dessous.
+          </p>
+        )}
+      </div>
 
       {/* Barre d'étapes */}
       <div className="mt-8 flex gap-2">

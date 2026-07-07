@@ -1,12 +1,13 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { PLATFORMS } from '../data/platforms'
 import { loadProfile } from '../lib/storage'
 
 const STEPS = [
   {
-    emoji: '✍️',
-    title: '1. Entrez vos infos une seule fois',
-    text: "Nom, site web, description, coordonnées — 3 minutes, c'est tout ce qu'on vous demandera jamais.",
+    emoji: '🪄',
+    title: '1. Entrez l’adresse de votre site',
+    text: "On lit votre site et on remplit votre profil automatiquement — nom, description, contacts, réseaux. Pas de site ? 3 minutes à la main.",
   },
   {
     emoji: '⚡',
@@ -27,6 +28,8 @@ const STEPS = [
 
 export default function Home() {
   const hasProfile = loadProfile() !== null
+  const navigate = useNavigate()
+  const [url, setUrl] = useState('')
 
   return (
     <div>
@@ -44,25 +47,55 @@ export default function Home() {
             </span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-400">
-            Entrez vos informations <strong className="text-slate-200">une seule fois</strong>.
-            VisiBoost génère tous vos textes de présentation et vous guide pour
-            diffuser votre entreprise sur Google, Bing, Apple, les annuaires et
-            les réseaux sociaux — en un après-midi au lieu de trois semaines.
+            Entrez <strong className="text-slate-200">l'adresse de votre site web</strong> —
+            VisiBoost lit votre site, remplit votre profil tout seul, génère vos
+            textes de présentation et vous guide pour diffuser votre entreprise
+            sur Google, Bing, Apple, les annuaires et les réseaux sociaux.
           </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              to={hasProfile ? '/diffusion' : '/profil'}
-              className="rounded-xl bg-gradient-to-r from-brand-600 to-boost-500 px-8 py-3.5 text-lg font-bold text-white shadow-lg shadow-brand-600/30 transition-transform hover:scale-105"
+
+          {/* Entrée magique : une URL et c'est parti */}
+          <form
+            className="mx-auto mt-10 flex max-w-xl gap-2 rounded-2xl border border-slate-700 bg-slate-900/70 p-2 shadow-lg shadow-brand-600/10"
+            onSubmit={(e) => {
+              e.preventDefault()
+              navigate(
+                url.trim()
+                  ? `/profil?url=${encodeURIComponent(url.trim())}`
+                  : '/profil',
+              )
+            }}
+          >
+            <input
+              className="w-full bg-transparent px-3 text-lg text-slate-100 placeholder-slate-500 focus:outline-none"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="www.votresiteweb.com"
+              type="text"
+              inputMode="url"
+              aria-label="Adresse de votre site web"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded-xl bg-gradient-to-r from-brand-600 to-boost-500 px-6 py-3 font-bold text-white transition-transform hover:scale-105"
             >
-              {hasProfile ? 'Reprendre ma diffusion →' : 'Booster ma visibilité →'}
+              🪄 Analyser
+            </button>
+          </form>
+          <p className="mt-3 text-sm text-slate-500">
+            On remplit tout pour vous — ou{' '}
+            <Link to="/profil" className="text-brand-400 underline">
+              remplissez à la main
             </Link>
-            <Link
-              to="/diffusion"
-              className="rounded-xl border border-slate-700 px-8 py-3.5 text-lg font-semibold text-slate-300 hover:border-slate-500"
-            >
-              Voir les plateformes
-            </Link>
-          </div>
+            {hasProfile && (
+              <>
+                {' '}
+                ·{' '}
+                <Link to="/diffusion" className="text-brand-400 underline">
+                  reprendre ma diffusion
+                </Link>
+              </>
+            )}
+          </p>
         </div>
       </section>
 

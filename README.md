@@ -6,6 +6,7 @@ VisiBoost est une machine de diffusion : une entreprise entre ses informations *
 
 ## ✨ Fonctionnalités
 
+- **🪄 Remplissage magique** — entrez l'URL de votre site : VisiBoost le lit (métadonnées, JSON-LD, liens) et pré-remplit tout le profil — nom, slogan, description, contacts, adresse, réseaux sociaux. Via proxys CORS publics, 100% navigateur.
 - **Profil unique** — formulaire en 3 étapes (identité, coordonnées, réseaux), sauvegardé localement dans le navigateur. Aucun compte requis.
 - **Kit de diffusion généré automatiquement** :
   - Descriptions officielles en 3 longueurs (annuaire / fiche / page À propos)
